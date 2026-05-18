@@ -90,7 +90,13 @@ public class GamePanel extends JPanel implements Runnable, KeyListener {
 				e.update(platforms);
 			}
 			player.checkEnemyCollisions(enemies);
-			
+
+			// Check fireball-enemy collisions
+			for (Fireball fb : player.getFireballs()) {
+				for (Enemy e : enemies) {
+					fb.checkEnemyHit(e);
+				}
+			}
 		} else {
 			long now = System.currentTimeMillis();
 			if (now - player.getDeathTime() >= respawnDelay) {
@@ -121,6 +127,9 @@ public class GamePanel extends JPanel implements Runnable, KeyListener {
 		}
 
         player.draw(g, cameraX);
+		for (Fireball fb : player.getFireballs()) {
+			fb.draw(g, cameraX);
+		}
 		
 		// Health bar
 		int barWidth = 200;

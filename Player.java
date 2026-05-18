@@ -1,6 +1,7 @@
 import java.awt.*;
 import java.awt.event.KeyEvent;
 import java.util.*;
+import java.util.Iterator;
 
 public class Player {
     private int x, y;
@@ -8,11 +9,17 @@ public class Player {
     private int dx = 0, dy = 0;
     private boolean left, right, jumping;
     private boolean onGround = false;
+    private boolean facingRight = true;
 
     private final int SPEED = 4;
     private final int JUMP_STRENGTH = -15;
     private final int GRAVITY = 1;
     private final int MAX_FALL_SPEED = 10;
+    private final int GROUND_TOLERANCE = 3;
+
+    private ArrayList<Fireball> fireballs = new ArrayList<>();
+    private long lastFireballTime = 0;
+    private final int FIREBALL_COOLDOWN = 300; // ms
 	
 	private int maxHealth = 100;
 	private int health = maxHealth;
@@ -28,6 +35,20 @@ public class Player {
         this.x = x;
         this.y = y;
     }
+
+	public ArrayList<Fireball> getFireballs() {
+		return fireballs;
+	}
+
+	public void shootFireball() {
+		long now = System.currentTimeMillis();
+		if (now - lastFireballTime >= FIREBALL_COOLDOWN) {
+			int fbX = facingRight ? x + width : x - 10;
+			int fbY = y + height / 2 - 5;
+			fireballs.add(new Fireball(fbX, fbY, facingRight));
+			lastFireballTime = now;
+		}
+	}
 	
 	public int getX()
 	{
@@ -143,14 +164,18 @@ public class Player {
 		if(y>GamePanel.HEIGHT)
 			die();
 		dx = 0;
-		if (left) dx -= SPEED;
-		if (right) dx += SPEED;
+		if (left) { dx -= SPEED; facingRight = false; }
+		if (right) { dx += SPEED; facingRight = true; }
 
 		if (onGround) {
 			if(jumping)
 			{
 				dy = JUMP_STRENGTH;
 				onGround = false;
+			}
+			else
+			{
+				dy = GRAVITY;
 			}
 		}
 		else {
@@ -190,6 +215,27 @@ public class Player {
 				playerBounds.setBounds(x, y, width, height); // update after correction
 			}
 		}
+
+		// Tolerance check: if player feet are within a few pixels of a platform top, count as on ground
+		if (!onGround) {
+			Rectangle feetCheck = new Rectangle(x, y + height, width, GROUND_TOLERANCE);
+			for (Platform p : platforms) {
+				if (feetCheck.intersects(p.getBounds())) {
+					onGround = true;
+					break;
+				}
+			}
+		}
+
+		// Update fireballs
+		Iterator<Fireball> it = fireballs.iterator();
+		while (it.hasNext()) {
+			Fireball fb = it.next();
+			fb.update(platforms);
+			if (!fb.isAlive()) {
+				it.remove();
+			}
+		}
 	}
 
     public void draw(Graphics g, int camX) {
@@ -202,6 +248,7 @@ public class Player {
         if (k == KeyEvent.VK_LEFT) left = true;
         if (k == KeyEvent.VK_RIGHT) right = true;
         if (k == KeyEvent.VK_SPACE) jumping = true;
+        if (k == KeyEvent.VK_SHIFT) shootFireball();
     }
 
     public void keyReleased(KeyEvent e) {
